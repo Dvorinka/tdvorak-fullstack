@@ -1,47 +1,26 @@
-# Go DB tests
+# Go DB tests (dbtest)
 
-The DB-backed test pattern for Go projects. Read before writing or running
-tests that need a real database.
+Standard pattern for PostgreSQL-backed Go tests (`-tags=dbtest`). Read before writing or running DB-backed Go tests.
 
 ## Recipe
 
-- Run a throwaway Postgres in docker on a non-default port; credentials in
-  the compose file, never production.
-- Gate tests behind a build tag (e.g. `-tags=dbtest`) and a DSN env var
-  (`DATABASE_URL_TEST=postgres://…`). The tag keeps `go test ./…` fast and
-  safe without a database.
-- Create **per-feature-lane databases** — a shared test DB accumulates
-  cross-lane pollution: leaked triggers, fixed-email fixtures, orphaned
-  rows that fail unrelated tests.
-- Keep heavyweight real-data tests (full production-shape imports) behind
-  their own name and skip them in quick runs (`-skip 'TestLiveDB…'`) —
-  minutes-long fixtures belong to CI or dedicated runs.
-- Gated env vars belong in a committed `.envrc` (direnv) or a task-runner
-  recipe — never "the agent happened to export it".
-- Open the pool once per suite (a `livePool()` helper), not per test.
-- A small `/tmp` tmpfs breaks cgo test builds — `TMPDIR`/`GOTMPDIR` to a
-  disk-backed dir first.
+- Run throwaway Postgres in Docker (e.g., `<app>-db` on a dedicated non-conflicting localhost port). Create a **per-lane database** (`<app>_b4test`, `<app>_b9test`) when multiple worktrees or lanes run concurrently so parallel runs never collide on rows or triggers.
+- Gate heavy DB tests behind `//go:build dbtest` and pass the connection string explicitly via `.envrc` (direnv) or a `just` recipe (`DATABASE_URL_TEST=postgres://...`), never relying on ad-hoc shell exports.
+- Separate ultra-heavy real-data import fixtures into dedicated test names so routine local verification can skip them cleanly (`-skip TestLiveDB...Import`) while CI or dedicated runs execute the full dataset.
+- Open one shared `pgxpool` per test package (`livePool()` helper) and clean/isolate per test case via unique IDs or rollback scopes.
+- Set `TMPDIR` / `GOTMPDIR` under `$PWD/.cache/go-tmp` or `$HOME/.cache/gotmp` when `/tmp` tmpfs is small.
 
-## Driver gotchas worth remembering
+## pgx gotchas (proven in production)
 
-- `[]byte` params encode as `bytea` — inserting into `jsonb` fails. Send
-  `string` and let the driver marshal text.
-- A `$N` placeholder pinned to a type by an INSERT column list breaks
-  `nullif($N,'')` used in a later clause — split into separate params.
-- Correlated subqueries need the outer table alias — a wrong alias
-  silently aggregates the whole table instead of one row's children.
-- Long tests inside a serialization lock (advisory lock, sequence row)
-  starve every other writer — keep lock scope short or skip the lock in
-  fixture-heavy tests.
+- **`[]byte` param -> `bytea` -> `jsonb` insert fails.** Cast or pass `string` so `pgx` transmits text that PostgreSQL `jsonb` accepts cleanly.
+- **Placeholder reused across `jsonb` and text contexts:** A `$N` parameter pinned to `jsonb` by an `INSERT` target column breaks `nullif($N, '')` in a subsequent expression. Pass two separate parameters.
+- **Correlated subqueries require explicit outer aliases** (e.g. `i.document_id = $1`, never ambiguous `d.id = $1`). A wrong alias silently sums across the whole table.
+- **Serialization locks (`pg_advisory_xact_lock`)**: never hold sequence/numbering locks across slow external I/O or multi-minute import loops.
 
-## Migration discipline
+## Migration numbering discipline (goose)
 
-- Parallel branches collide on sequential migration numbers — check open
-  branches before claiming a number; renumber at merge if two lanes took
-  the same one.
-- A prod DB can contain a manually applied `if not exists` patch without
-  the version row — verify the object exists instead of re-applying.
-- FK hardening order: `ADD CONSTRAINT … NOT VALID` → clean orphans →
-  `VALIDATE CONSTRAINT`.
-- New indexes ship with `EXPLAIN (ANALYZE)` evidence on production-shaped
-  data — a seq scan on a tiny table is the correct plan, not a regression.
+- Multiple concurrent branches collide on sequential goose migration numbers - inspect open PRs and worktrees before picking a migration number, and renumber cleanly before merge if another lane claimed the number.
+- Verify restored dumps: `pg_restore` can land a `goose_db_version` row ahead of actual DDL when partial errors occur. After any restore/clone, diff declared migrations against `information_schema` (`just check-migrations` or `scripts/check-migrations.mjs`) before trusting the database.
+- Terminate active backends before drop/recreate restores so `dropdb` / `createdb` does not silently no-op.
+- FK hardening order on populated tables: `ADD CONSTRAINT ... NOT VALID` -> clean orphaned rows in the same migration -> `VALIDATE CONSTRAINT`.
+- Ship hot-path index changes with `EXPLAIN (ANALYZE)` evidence on production-shaped row counts rather than guessing.

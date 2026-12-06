@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# setup.sh — personalize the tdvorak-fullstack skill.
+# setup.sh - personalize the tdvorak-fullstack skill.
 #
 # Modes:
 #   ./setup.sh                          interactive questionnaire (user-driven)
@@ -10,8 +10,9 @@
 #   --out DIR        output directory (default: ./dist/<skill-name>)
 #   --install        copy the result into detected agent skills directories
 #   --yes            skip the final confirmation
+#   -h, --help       show this help
 #
-# Requires: bash, sed, awk. No other dependencies.
+# Requires: bash, sed, awk, python3.
 
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -29,7 +30,7 @@ while [ $# -gt 0 ]; do
     --install)   DO_INSTALL=1; shift ;;
     --yes|-y)    ASSUME_YES=1; shift ;;
     --out)       OUT_DIR="${2:?--out needs a dir}"; shift 2 ;;
-    -h|--help)   sed -n '2,14p' "$0"; exit 0 ;;
+    -h|--help)   sed -n '2,15p' "$0"; exit 0 ;;
     *)           echo "unknown flag: $1" >&2; exit 2 ;;
   esac
 done
@@ -55,9 +56,10 @@ load_config() {
     [ -z "${line// /}" ] && continue
     key="${line%%:*}"; key="${key// /}"
     val="${line#*:}"; val="$(printf '%s' "$val" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s/^"//; s/"$//')"
+    upper_key="$(printf '%s' "$key" | tr '[:lower:]' '[:upper:]')"
     case "$key" in
       skill_name|author_name|author_email|github_handle|memory_remote|stack_frontend|stack_backend|stack_db|stack_cache|stack_mobile|stack_desktop|install_to)
-        eval "$(printf '%s' "$key" | tr '[:lower:]' '[:upper:]')=\"\$val\"" ;;
+        printf -v "$upper_key" '%s' "$val" ;;
       *) echo "warning: ignoring unknown key '$key'" >&2 ;;
     esac
   done < "$1"
@@ -67,7 +69,7 @@ ask() { # ask <var> <prompt> <default>
   local var="$1" prompt="$2" default="$3" reply
   printf '%s [%s]: ' "$prompt" "$default" >&2
   read -r reply || reply=""
-  eval "$var=\"${reply:-$default}\""
+  printf -v "$var" '%s' "${reply:-$default}"
 }
 
 if [ "$STOCK" -eq 1 ]; then
@@ -98,28 +100,30 @@ TABLE_FILE="$(mktemp)"
   echo "| Layer | Default | Skill |"
   echo "|---|---|---|"
   case "$STACK_FRONTEND" in
-    react)   echo "| Frontend | **React 18 + Vite + TS strict + Tailwind + shadcn/ui** | \`react-expert\` |" ;;
-    solidjs) echo "| Frontend | **SolidJS + Vite** — Composition API patterns | \`solidjs-expert\` |" ;;
-    nextjs)  echo "| Frontend | **Next.js App Router + TS strict + Tailwind + shadcn/ui** | \`nextjs-developer\` |" ;;
+    react)   echo "| Frontend | **React 19 + Vite + TS strict + Tailwind v4 + shadcn/ui** (\`pnpm\` primary / \`npm\`) | \`react-expert\`, \`vercel-react-best-practices\` |" ;;
+    solidjs) echo "| Frontend | **SolidJS + Vite** - Composition API patterns | \`solidjs-expert\` |" ;;
+    nextjs)  echo "| Frontend | **Next.js App Router + TS strict + Tailwind v4 + shadcn/ui** | \`nextjs-developer\` |" ;;
   esac
   case "$STACK_BACKEND" in
-    go)     echo "| Backend | **Go + Gin**, \`zap\` logging, small packages, no magic | \`golang-pro\`, \`go-expert\` |" ;;
+    go)     echo "| Backend | **Go + Gin**, \`zap\`/\`slog\` logging, small packages, CGO-free | \`golang-pro\`, \`go-expert\` |" ;;
     node)   echo "| Backend | **Node + Fastify/Express**, strict TS | \`javascript-pro\`, \`typescript-pro\` |" ;;
     python) echo "| Backend | **Python + FastAPI**, type-annotated, async | \`fastapi-expert\`, \`python-pro\` |" ;;
   esac
   case "$STACK_DB" in
-    postgres) echo "| DB | **PostgreSQL + sqlc + goose** (versioned migrations only) | \`postgres-pro\`, \`sql-pro\` |" ;;
-    mysql)    echo "| DB | **MySQL** — versioned migrations only | \`sql-pro\` |" ;;
-    sqlite)   echo "| DB | **SQLite** — versioned migrations only | \`sql-pro\` |" ;;
+    postgres) echo "| DB | **PostgreSQL + goose** (versioned migrations) + **sqlc** (or handwritten \`pgx/v5\`) | \`postgres-pro\`, \`neon-postgres\`, \`sql-pro\` |" ;;
+    mysql)    echo "| DB | **MySQL** - versioned migrations only | \`sql-pro\` |" ;;
+    sqlite)   echo "| DB | **SQLite** - versioned migrations only | \`sql-pro\` |" ;;
   esac
   case "$STACK_CACHE" in
-    dragonfly) echo "| Cache | **DragonflyDB** (Redis-compatible, multi-threaded) — prefer over Redis | \`database-optimizer\` |" ;;
+    dragonfly) echo "| Cache | **DragonflyDB** primary; **Redis** second option when Dragonfly lacks a needed module | \`database-optimizer\` |" ;;
     redis)     echo "| Cache | **Redis** | \`database-optimizer\` |" ;;
   esac
   cat <<'ROWS'
-| API contract | **OpenAPI** single source of truth → generate client + types (no manual duplication) | `api-designer` |
-| Infra | **Docker Compose** (`docker compose up` must run the stack); Nginx/Traefik for TLS/routing | `devops-engineer` |
-| DNS / edge | **Cloudflare** — `cf`/cloudflare CLI when configured; prefer CLI over console | — |
+| Auth | **Better Auth** (cookie sessions); **Neon Auth** only if user opts out of local | `secure-code-guardian`, `security-reviewer` |
+| Billing | `stripe-kv-sync` + `t3dotgg/stripe-recommendations` (never ad-hoc) | `stripe-kv-sync` |
+| API contract | **OpenAPI** single source of truth -> generated client + types (no manual duplication) | `api-designer` |
+| Infra | **Docker Compose** (`docker compose up` must run the stack); Nginx/Traefik/Caddy for TLS/routing | `devops-engineer` |
+| DNS / edge | **Cloudflare** - `cf`/cloudflare CLI when configured; prefer CLI over console | - |
 ROWS
   case "$STACK_DESKTOP" in
     wails) echo "| Desktop | **Wails** (Go+Web) | \`wails\` |" ;;
@@ -128,19 +132,21 @@ ROWS
   if [ "$STACK_MOBILE" = "true" ]; then
     cat <<'ROWS'
 | Mobile | **React Native + Expo** | `react-native-expert` |
-| Mobile e2e | **Maestro** — YAML flows + CLI + MCP | — |
+| Mobile e2e | **Maestro** - YAML flows + CLI + MCP; see `references/toolchain.md` | - |
 ROWS
   fi
   cat <<'ROWS'
-| Web e2e / UI verify | **Playwright** — MCP when configured, else CLI; screenshot UI changes before done | — |
-| Browser (live session) | **browser-harness** — CDP control of a real logged-in Chrome | — |
-| Task runner | **just** — `justfile` at repo root | `cli-developer` |
-| Worktrees | **worktrunk (`wt`)** — `wt switch -c`, `wt merge`, `wt remove`; hooks automate install/env-copy | — |
-| Agent orchestration | **t3code (`t3`)** — `t3 thread start <project> --worktree <ref> --branch <n> --wait --json` | — |
-| CI (local) | **act** + **actionlint** + **shellcheck**; `cix` covers the remote side | — |
-| Shell env | **direnv** — committed `.envrc` per repo | — |
-| Security scan | **trivy fs** + **ZAP baseline** + **gitleaks** | `security-reviewer` |
-| Agent telemetry | **agenttrace** — session cost/token/duration with `--baseline` gating | — |
+| Web e2e / UI verify | **Playwright** - MCP when configured, else CLI; screenshot UI changes before done | `playwright-expert` |
+| Browser (live session) | **browser-harness** - CDP control of a real logged-in Chrome | - |
+| Task / Env / Git | **just** (`justfile`), **direnv** (`.envrc`), **worktrunk** (`wt`), **t3code** (`t3`), **Bruno** (`bruno/`) | `cli-developer` |
+| CI (local + remote) | **act** + **actionlint** + **shellcheck**; **KERN** (`github.com/Dvorinka/kern`) for self-hosted GHA CI + `kern exec` | `kern-offload`, `kern-ops` |
+| Dep updates | **Renovate** (self-hosted, 7d `minimumReleaseAge`, grouped PRs) over Dependabot | - |
+| Security scan | **gitleaks** + **govulncheck**/**OSV** + **Semgrep** + **trivy fs** + **ZAP baseline** | `security-reviewer`, `security-audit` |
+| Go lint | **golangci-lint** v2 in CI | `golang-pro` |
+| Observability | **Rustrak** (errors), **Maple** (OTLP/HTTP traces), **Rybbit** (analytics), **Beszel** (uptime) | - |
+| Agent telemetry | **agenttrace** - session cost/token/duration reports, `--baseline` delta gating | - |
+| GRC / compliance | **Probo** - self-hosted, adopt on demand only | - |
+| TUI / Design | **BubbleTea** (`cli-developer`); **Boneyard** (`0xGF/boneyard`) | `cli-developer` |
 ROWS
   echo "<!-- STACK-TABLE-END -->"
 } > "$TABLE_FILE"
@@ -157,20 +163,34 @@ awk -v tf="$TABLE_FILE" '
 ' SKILL.md > "$OUT_DIR/SKILL.md"
 rm -f "$TABLE_FILE"
 
-sed -i "s/^name: .*/name: $SKILL_NAME/" "$OUT_DIR/SKILL.md"
-sed -i "s/Authored By: Your Name <you@example.com>/Authored By: $AUTHOR_NAME <$AUTHOR_EMAIL>/" "$OUT_DIR/SKILL.md"
-sed -i "s/@your-github-username/@$GITHUB_HANDLE/g" "$OUT_DIR/SKILL.md"
+# Safe literal substitution (avoids sed delimiter/backreference injection)
+python3 - "$OUT_DIR/SKILL.md" "$SKILL_NAME" "$AUTHOR_NAME" "$AUTHOR_EMAIL" "$GITHUB_HANDLE" "$MEMORY_REMOTE" "$STACK_FRONTEND" <<'PY'
+import pathlib, re, sys
 
-if [ -n "$MEMORY_REMOTE" ]; then
-  sed -i "s|add a private remote you own (e.g. \`github.com/<you>/agent-memory\`, main)|synced to the private remote \`$MEMORY_REMOTE\` (main)|" "$OUT_DIR/SKILL.md"
-fi
-
-# React-priority line depends on the chosen frontend
-case "$STACK_FRONTEND" in
-  react|nextjs) : ;;  # keep stock line
-  solidjs) sed -i 's/React is the priority\. SolidJS is a secondary option, used only when the user explicitly says so\. Never mix the two in one project\./SolidJS is the configured frontend. Never mix React and SolidJS in one project./' "$OUT_DIR/SKILL.md" ;;
-  none)    sed -i '/React is the priority\. SolidJS is a secondary option/d' "$OUT_DIR/SKILL.md" ;;
-esac
+path, skill_name, author_name, author_email, gh_handle, mem_remote, frontend = sys.argv[1:8]
+txt = pathlib.Path(path).read_text(encoding="utf-8")
+txt = re.sub(r"^name:\s*.*$", f"name: {skill_name}", txt, count=1, flags=re.M)
+txt = txt.replace("Authored By: Your Name <you@example.com>", f"Authored By: {author_name} <{author_email}>")
+txt = txt.replace("@your-github-username", f"@{gh_handle}")
+if mem_remote:
+    txt = txt.replace(
+        "add a private remote you own (e.g. `github.com/<you>/agent-memory`, main)",
+        f"synced to the private remote `{mem_remote}` (main)",
+    )
+if frontend == "solidjs":
+    txt = txt.replace(
+        "React is the priority. SolidJS is a secondary option, used only when the user explicitly says so. Never mix the two in one project.",
+        "SolidJS is the configured frontend. Never mix React and SolidJS in one project.",
+    )
+elif frontend == "none":
+    txt = re.sub(
+        r"^React is the priority\. SolidJS is a secondary option.*\n?",
+        "",
+        txt,
+        flags=re.M,
+    )
+pathlib.Path(path).write_text(txt, encoding="utf-8")
+PY
 
 # ---------- install ----------
 install_skill() {
@@ -191,7 +211,7 @@ fi
 
 if [ "$DO_INSTALL" -eq 1 ]; then
   if [ "$INSTALL_TO" = "auto" ]; then
-    for d in "$HOME/.agents/skills" "$HOME/.config/devin/skills" "$HOME/.claude/skills" "$HOME/.cursor/skills" "$HOME/.codeium/windsurf/skills" "$HOME/.copilot/skills" "$HOME/.gemini/skills"; do
+    for d in "$HOME/.agents/skills" "$HOME/.config/devin/skills" "$HOME/.claude/skills" "$HOME/.codex/skills" "$HOME/.cursor/skills" "$HOME/.codeium/windsurf/skills" "$HOME/.copilot/skills" "$HOME/.gemini/config/skills"; do
       [ -d "$(dirname "$d")" ] && install_skill "$d"
     done
   else
