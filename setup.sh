@@ -140,7 +140,7 @@ ROWS
 | Browser (live session) | **browser-harness** - CDP control of a real logged-in Chrome | - |
 | Task / Env / Git | **just** (`justfile`), **direnv** (`.envrc`), **worktrunk** (`wt`), **t3code** (`t3`), **Bruno** (`bruno/`) | `cli-developer` |
 | CI (local + remote) | **act** + **actionlint** + **shellcheck**; **KERN** (`github.com/Dvorinka/kern`) for self-hosted GHA CI + `kern exec` | `kern-offload`, `kern-ops` |
-| Dep updates | **Renovate** (self-hosted, 7d `minimumReleaseAge`, grouped PRs) over Dependabot | - |
+| Dep updates | **HEXU** (`https://hexu.tdvorak.dev`, `.github/workflows/hexu-scan.yml`) over Dependabot | - |
 | Security scan | **gitleaks** + **govulncheck**/**OSV** + **Semgrep** + **trivy fs** + **ZAP baseline** | `security-reviewer`, `security-audit` |
 | Go lint | **golangci-lint** v2 in CI | `golang-pro` |
 | Observability | **Rustrak** (errors), **Maple** (OTLP/HTTP traces), **Rybbit** (analytics), **Beszel** (uptime) | - |

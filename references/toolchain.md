@@ -47,7 +47,7 @@ Run the layered open-source pipeline on active projects (fail CI on HIGH/CRITICA
 - **Semgrep** (SAST) - run on repos handling untrusted uploads, parsers, auth, or multi-tenant APIs.
 - **trivy fs + image** (`--scanners vuln,secret --severity HIGH,CRITICAL`) - lockfile, OS package, IaC, and container image vulnerabilities. Add Syft+Grype only when SBOM parity is needed.
 - **OWASP ZAP baseline** - `docker run ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t <url>` (passive header/DAST check; active scans only against staging).
-- **Renovate** (self-hosted scheduled workflow, PAT over `GITHUB_TOKEN` so dep PRs trigger CI) - standard across all repos for grouped updates, Dependency Dashboard, OSV alerts, and `minimumReleaseAge: "7 days"` supply-chain age-gating. Prefer Renovate over Dependabot; retire legacy `.github/dependabot.yml` when migrating a repo to Renovate.
+- **HEXU** (`https://hexu.tdvorak.dev`, `.github/workflows/hexu-scan.yml` running `Dvorinka/hexu@main` with `HEXU_TOKEN` secret) - self-hosted dependency-intelligence, SBOM, OSV/KEV/EPSS, and approval-gated update control plane across active repos. Replaces standalone Renovate and legacy `.github/dependabot.yml`.
 
 ## Observability
 
@@ -100,7 +100,7 @@ Run the layered open-source pipeline on active projects (fail CI on HIGH/CRITICA
 ## Explicitly skipped
 
 - ESLint (oxlint covers it), Biome (overlaps oxc), Prettier (oxfmt), husky/lint-staged (lefthook).
-- Dependabot (retired in favor of self-hosted Renovate with 7d `minimumReleaseAge`).
+- Dependabot and standalone Renovate (retired in favor of self-hosted HEXU at `https://hexu.tdvorak.dev`).
 - Dagger (too heavy for current push -> KERN -> deploy workflow).
 - devcontainers (unnecessary abstraction for solo/local setups unless external contributors join).
 - Vite+ (`viteplus.dev`) - do not migrate working repos onto RC toolchains.

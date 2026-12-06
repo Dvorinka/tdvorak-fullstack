@@ -17,7 +17,7 @@ Persistent memory lives in `~/agent-memory` (private remote `github.com/Dvorinka
 ## Workflow (read references before acting)
 1. `references/architecture.md` - backend/API/DB/frontend architecture, React 19, Go patterns, Oxlint anti-slop.
 2. `references/ui-standards.md` - calm UI bar, responsive light/dark modes, visual verification.
-3. `references/toolchain.md` - Oxlint, Oxfmt, golangci-lint, govulncheck, just, direnv, lefthook, KERN CI, Renovate, security pipeline.
+3. `references/toolchain.md` - Oxlint, Oxfmt, golangci-lint, govulncheck, just, direnv, lefthook, KERN CI, HEXU, security pipeline.
 4. `references/observability.md` - Rustrak (errors/logs) vs Maple (OTLP/HTTP traces), Rybbit, Beszel.
 5. `references/maps.md` - MapCN first for geospatial UI.
 6. `references/terminal-data.md` - rg/fd/jq/yq/TOON/sqlglot discipline.
@@ -46,7 +46,7 @@ Persistent memory lives in `~/agent-memory` (private remote `github.com/Dvorinka
 | Hardware / Boxes | **Nothing Phone 3** (local USB/ADB, keep muted); **HP-WIN11** (Windows/GUI/fallback emulator) | `hp-win11` |
 | Task / Env / Git | **just** (`justfile`), **direnv** (`.envrc`), **worktrunk** (`wt`), **t3code** (`t3`), **Bruno** (`bruno/`) | `cli-developer` |
 | CI (local + remote) | **act** + **actionlint** + **shellcheck**; **KERN** (`kern` CLI + MCP) is the **sole CI** (`kern exec` for heavy builds) | `kern-offload`, `kern-ops` |
-| Dep & Security | **Renovate** (self-hosted, 7d `minimumReleaseAge`); **gitleaks** + **govulncheck**/**OSV** + **Semgrep** + **trivy** + **ZAP** | `security-reviewer`, `security-audit` |
+| Dep & Security | **HEXU** (`https://hexu.tdvorak.dev`, `.github/workflows/hexu-scan.yml`); **gitleaks** + **govulncheck**/**OSV** + **Semgrep** + **trivy** + **ZAP** | `security-reviewer`, `security-audit` |
 | Observability | **Rustrak** (errors), **Maple** (OTLP/HTTP traces), **Rybbit** (analytics), **Beszel** (uptime) | - |
 | Quality / TUI / UI | **oxlint** (anti-slop) + **oxfmt** + **golangci-lint** + **desloppify**; **BubbleTea**; **Boneyard**; **Probo** (on demand) | `desloppify`, `web-design-guidelines` |
 
