@@ -1,65 +1,43 @@
 # Ship & Verify
 
-Deploy-and-verify discipline. Read before any deploy, release verification,
-or "it's live" claim. The recurring failure mode: **trusting a stamp
-instead of the artifact**.
+Deploy-and-verify runbook for TDvorak projects. Read before any deploy, release verification, or "it's live" claim. The recurring failure mode across projects: **trusting a stamp instead of the artifact**.
 
 ## Ground rules
 
-- A version stamp is not ground truth. Env-var version labels, image tags,
-  and deploy dashboards all lie when a build reused an old snapshot.
-  Verify by checking **served artifacts** — grep served JS chunks for a
-  feature string, run the binary's `--version`, read `activeDeployments`
-  from the platform API — never the label.
-- Deploy from a **clean worktree at the target sha**. Deploy CLIs snapshot
-  the working tree; a dirty checkout ships someone else's uncommitted
-  work.
-- A successful "queued"/"building" response proves nothing. Follow the
-  deployment to `SUCCESS`, then verify the artifact.
-- After agent-driven sessions, sweep for leaked processes
-  (`ss -tlnp` / `lsof -i`) — spawned workers and verify stacks leak dev
-  servers and API processes. Kill strays before reporting done.
+- **Verify the served artifact, not the stamp.** Env stamps, image tags, and deploy UIs can all lie when a build reuses an old layer or snapshot. Verify by checking served JS chunks for the new feature/build hash, binary `--version`, health/meta commit SHAs, or `activeDeployments` in the platform API.
+- **Deploy from a clean worktree at the target SHA.** Deploy tools snapshot the working tree; a dirty checkout ships uncommitted work or reverts sibling edits. Use `/tmp/<app>-deploy` scratch worktrees for manual deploys.
+- **Never stop at "queued" or "building".** Wait for `SUCCESS`, verify migrations landed, and smoke-test the live endpoint (auth, health, core flow).
+- **Process-leak sweep:** After local agent verification, run `ss -tlnp` to catch leaked dev servers/APIs/Vite processes and stop strays before reporting done.
 
-## Platform pitfalls (seen in production)
+## Ployz & Netcup / Dokploy / Cloudflare
 
-- Upload-context bugs: running a deploy CLI from the repo root uploads the
-  wrong context — run it from the service directory or the repo's deploy
-  script.
-- "Bare" subcommands mutate: `… domain` may **create** a domain where you
-  expected a list; prefer the explicit `… list` form.
-- Env vars set via the platform CLI sit **staged** — they bake into the
-  build only on the next deploy. Always redeploy after changing them.
-- Services may not auto-deploy on merge to main — know which of yours do,
-  and deploy the web SPA explicitly; an API-only deploy leaves the SPA
-  stale.
-- A smoke probe that accepts *any* version label can pass on the previous
-  build — verify the label yourself.
-- Stuck initializing deploys can hold the build slot; cancel them through
-  the platform's API when the UI won't.
-- Deploy builds that queue and build server-side make the local follow
-  command time out — poll the deployment list instead.
+- **`ployz deploy --project <p>`**: queues a server-side build (~5-8 min). If the local follow command times out, poll `ployz deployment ls` until healthy.
+- **`ployz set` stages env changes** - they do NOT reach runtime bundles until a subsequent `ployz deploy` bakes/restarts them.
+- **Build context isolation**: Docker builds scoped to an app subdir (`apps/web`) cannot import repo-root `docs/` via `?raw` unless copied or inside context.
+- **Staging probes**: verify the served build hash/string directly rather than relying solely on synthetic probe status codes.
+- **Image pinning & Dokploy**: pin third-party Docker images by immutable `@sha256:` digest rather than floating tags when stability matters; verify Cloudflare Tunnel ingress and webhook WAF bypass rules after domain changes.
+- **Backup safety**: never push backups or restore snapshots without verifying source directories are non-empty (`empty-source guard`) and diffing applied goose migrations against `information_schema` after restores.
+
+## Railway (fallback / legacy projects only)
+
+- Use only for projects still hosted on Railway. Primary workloads migrated to Netcup via Ployz / Dokploy.
+- `railway up` must run from the service directory or dedicated deploy script (never repo root when services are nested).
+- `railway domain` bare creates a domain; `railway domain list` lists existing ones.
+- Read-only DB probe: `railway connect Postgres --tunnel-only -P 15444` -> inspect migrations/schema -> terminate tunnel when finished.
+- Stuck `INITIALIZING` builds hold the slot; clear them via the platform API before retrying.
 
 ## Local verify stacks
 
-- Dev servers started for verification die with the parent shell — run
-  them detached (`setsid nohup …`).
-- Off-loopback browser automation cannot reach `localhost` — bind the dev
-  server to `0.0.0.0` and use the LAN IP.
-- Auth-walled APIs behind a clean-profile browser: run a localhost shim
-  that injects `Authorization: Bearer <token>` rather than fighting CORS,
-  cookies, or TLS to the real backend.
-- `BrowserRouter` is not hash routing — deep-link `/route/:id`, not `#/`.
+- Vite for agent verification: `setsid nohup ...` if detached across tool calls, `--host 0.0.0.0` only when off-loopback browsers need access.
+- Auth-walled APIs behind a clean browser profile: proxy dev traffic cleanly or mint a scoped dev/magic session per the repo's `justfile` / `AGENTS.md` recipe.
+- `BrowserRouter` uses path routing (`/route/:id`), not hash routing (`#/`).
 
-## Build environment
+## Go build environment
 
-- A small `/tmp` tmpfs breaks cgo and linkers (`disk quota exceeded`) —
-  point `TMPDIR`/`GOTMPDIR` at a disk-backed dir before Go builds or push
-  hooks that compile.
-- Push hooks needing repo `node_modules` fail in fresh git worktrees —
-  push from the main checkout or install in the worktree first.
+- `/tmp` is a small tmpfs on the workstation (~6.8G) - cgo and Go linkers fail with `disk quota exceeded` on large builds. Export `TMPDIR` and `GOTMPDIR` under `$PWD/.cache/go-tmp` or `$HOME/.cache/gotmp` before heavy `go build`/`go test`/push hooks.
+- `lefthook` pre-push hooks calling `node_modules` tools (custom oxlint plugins) fail in fresh git worktrees until dependencies are installed (`pnpm install`).
 
 ## UI verification gate
 
-- UI-visible changes are not done without a screenshot at phone (~390px)
-  and desktop (~1440px) widths. Zero horizontal overflow is the pass bar
-  for layout sweeps.
+- UI-visible changes are not done without visual verification at phone (~390px) and desktop (~1440px) widths, in BOTH light and dark modes, with zero horizontal overflow (`scrollWidth <= innerWidth`) and no clipped/overlapping controls.
+- Use Playwright (`mcp-playwright` or `playwright` CLI) or T3 `preview_*` tools; never hijack the user's visible desktop window via `cua-driver` for standard web UI checks.

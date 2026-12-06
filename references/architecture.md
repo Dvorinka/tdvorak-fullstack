@@ -6,41 +6,45 @@ Single source of truth for system design unless explicitly overridden. Read befo
 
 | Layer | Default | Alt (only if user asks) | Skill |
 |---|---|---|---|
-| Frontend | **React 18 + Vite + TS strict + Tailwind + shadcn/ui** | SolidJS + Vite | `react-expert`, `vercel-react-best-practices` / `solidjs-expert` |
-| UI primitives | Ark UI + shadcn/ui (React) / shadcn-solid (SolidJS) | — | `shadcn` |
-| Backend | **Go + Gin**, `zap` logging | Rust (only with clear perf/ML/ecosystem win) | `golang-pro`, `go-expert` / `rust-engineer` |
-| DB | **PostgreSQL + sqlc + goose** | — | `postgres-pro`, `neon-postgres`, `sql-pro`, `database-optimizer` |
-| Cache | **DragonflyDB** (Redis-compatible, multi-threaded, drop-in replacement — prefer over Redis) | Redis only if DragonflyDB blocked | `database-optimizer` |
+| Frontend | **React 19 + Vite + TS strict + Tailwind v4 + shadcn/ui** | SolidJS + Vite | `react-expert`, `vercel-react-best-practices` / `solidjs-expert` |
+| UI primitives | Ark UI + shadcn/ui (React) / shadcn-solid (SolidJS) | - | `shadcn` |
+| Backend | **Go + Gin**, `zap` or `slog` logging | Rust (only with clear perf/ML/ecosystem win) | `golang-pro`, `go-expert` / `rust-engineer` |
+| DB | **PostgreSQL + sqlc + goose** | Handwritten `pgx/v5` when dynamic/complex SQL beats sqlc | `postgres-pro`, `neon-postgres`, `sql-pro`, `database-optimizer` |
+| Cache | **DragonflyDB** (Redis-compatible, multi-threaded, drop-in) | Redis only if DragonflyDB blocked | `database-optimizer` |
 | Auth | **Better Auth** (cookie sessions) | Neon Auth (user opts out of local) | `secure-code-guardian`, `security-reviewer` |
-| API contract | **OpenAPI** → generate TS client + types | — | `api-designer` |
-| Infra | **Docker Compose** (`docker compose up` runs full stack); Nginx/Traefik for TLS/routing/LB | — | `devops-engineer` |
+| API contract | **OpenAPI** -> generate TS client + types | - | `api-designer` |
+| Infra | **Docker Compose** + Ployz/Dokploy/Traefik/Caddy; Cloudflare edge | - | `devops-engineer` |
 | Desktop | **Wails** (Go+Web) | Tauri (Rust+Web, smaller footprint) | `wails`, `tauri-v2` |
-| Mobile | **React Native + Expo** | — | `react-native-expert` |
-| Mobile e2e | **Maestro** — YAML flows, `maestro test` CLI, MCP server, Studio | Playwright (web only, when no device/CI mobile lane) | — |
-| Desktop e2e | **tauri-driver** + WebdriverIO (Tauri), **Playwright** (Electron) — only for shell features; a web-bundle shell is covered by web e2e | — | — |
-| GRC / compliance | **Probo** (getprobo/probo, MIT) — self-hosted SOC2/ISO27001/GDPR platform; adopt only when a project needs evidence/audit workflows, not a default layer | — | — |
-| TUI | **BubbleTea** (charmbracelet/bubbletea) | — | `cli-developer` |
-| Design system | **Boneyard** (https://github.com/0xGF/boneyard) — everywhere | — | — |
+| Mobile | **React Native + Expo** | - | `react-native-expert` |
+| Mobile e2e | **Maestro** - YAML flows, `maestro test` CLI, MCP server | Playwright (web only) | - |
+| Desktop e2e | **tauri-driver** + WebdriverIO (Tauri), **Playwright** (Electron) | - | - |
+| GRC / compliance | **Probo** (self-hosted SOC2/ISO27001/GDPR, adopt on demand only) | - | - |
+| TUI | **BubbleTea** (charmbracelet/bubbletea) | - | `cli-developer` |
+| Design system | **Boneyard** (https://github.com/0xGF/boneyard) - everywhere | - | - |
 
 **React is priority. SolidJS is secondary, only when user explicitly requests. Never mix in one project.**
 
-All UIs must: responsive, dark/light, a11y-first. Do not introduce frameworks/tools without clear justification.
+All UIs must be responsive, support dark and light themes with persistence, and be accessibility-first.
 
-## Monorepo Layout
+## Monorepo Layout & Single-Binary Pattern
 
 ```
 /apps
-  /frontend
-  /backend
+  /web              # React 19 + Vite + Tailwind v4
+  /api              # Go + Gin (or single-binary embedding built web dist/)
 /packages
   /api-client       # generated from OpenAPI
   /shared-types
 /infra
   docker-compose.yml
-  nginx (or traefik)
 ```
 
-Rules: strict frontend/backend separation. No cross-importing backend logic into frontend. Shared code explicit and intentional. Enables independent CI/CD and scaling.
+Rules: strict frontend/backend separation. Single-binary Go services embedding the compiled frontend via `embed.FS` are encouraged when deployment simplicity wins (e.g., Dash, Tock, KERN, Runway).
+
+## Frontend Patterns
+
+- **Tailwind v4 (`@tailwindcss/vite`)**: CSS-first `@theme` tokens; keep light/dark theme state synced and persisted per user/account rather than purely transient toggles.
+- **TanStack Query overlap hazard**: a mutation launched via `mutate()` drops its component observer callback (`onSuccess`/`onError`) if the component unmounts before settlement; use `mutateAsync()` in a parent/page handler or move cache invalidation/toast triggers into the hook/queryClient layer when navigating or closing drawers immediately.
 
 ## Go Skill Routing (MUST consult before writing Go)
 
@@ -54,57 +58,56 @@ Rules: strict frontend/backend separation. No cross-importing backend logic into
 | CLI tool / stdlib-heavy | `go-expert` |
 | Testing / table-driven / mocking | `go-expert` |
 
-Never write Go backend code without first consulting the relevant skill. These encode production-tested concurrency safety and performance rules for this stack.
+Never write Go backend code without first consulting the relevant skill.
 
 ## Backend Principles
-Small, explicit packages. No magic abstractions. Separate routing, business logic, data access. Readability over cleverness. Context propagation. `slog`/`zap` structured logging. CGO-free.
+
+- Small, explicit packages. No magic abstractions. Separate routing, business logic, data access. Context propagation, structured logging (`slog`/`zap`), CGO-free builds by default.
+- **Postgres-as-queue (`FOR UPDATE SKIP LOCKED`)**: prefer transactional Postgres job queues over extra queue brokers unless throughput demands external queueing.
+- **Small `/tmp` tmpfs guard**: set `GOTMPDIR=$PWD/.cache/go-tmp` (or `$HOME/.cache/gotmp`) in `justfile` / test wrappers so cgo and linkers do not exhaust `/tmp`.
 
 ## API Contract Rules
+
 - OpenAPI is the single source of truth.
-- Generate TS client, shared types, request helpers.
+- Generate TS client, shared types, and request helpers (`check:generated` CI gate catches drift).
 - Never manually duplicate API types in frontend.
-- Backend drives contract, not frontend guesses.
 
 ## DB Rules
-- All schema changes via versioned goose migrations.
-- Never modify production schema manually.
-- Treat DB evolution as a controlled process.
-- Use sqlc for type-safe queries.
+
+- All schema changes via versioned goose migrations. Never mutate production schema manually.
+- Use `sqlc` by default or clean typed `pgx/v5` repositories when queries are highly dynamic. See `references/go-dbtest.md` before writing DB tests.
 
 ## Cache Rules (DragonflyDB)
-- Default cache layer: **DragonflyDB** (Redis-compatible, multi-threaded, drop-in).
-- Use for: session store (if not in DB), rate limiting, hot-path read cache, queue-ish structures.
-- Prefer DragonflyDB over Redis unless explicitly blocked.
-- Never cache sensitive data without encryption at rest.
+
+- Default cache layer: **DragonflyDB** (Redis-compatible, multi-threaded). Prefer over Redis unless blocked on a missing module.
+- Never cache sensitive data unencrypted or leak cross-tenant keys.
 
 ## Stripe (if used)
-- Always `stripe-kv-sync`. No custom/ad-hoc implementations.
+
+- Always `stripe-kv-sync`. No custom/ad-hoc webhook handlers.
 - Webhooks: verified + idempotent. Payment state KV-synced with backend storage.
+- Reference: https://github.com/t3dotgg/stripe-recommendations
 
 ## Code Quality
-Strict TS everywhere. Small focused functions. Clear naming. Strong module boundaries. Optimize for maintainability and predictability, not cleverness. No premature optimization, no structural mess.
 
-Quality skills: `code-reviewer`, `desloppify`, `security-best-practices`, `test-master`.
+Strict TS everywhere. Small focused functions, shallow nesting, early returns. Quality skills: `code-reviewer`, `desloppify`, `security-reviewer`, `security-audit`, `test-master`.
 
 ## TypeScript Evidence Rules (Oxlint + anti-slop)
 
-Strict TS is the floor. Oxlint with a vendored, trimmed copy of `dmmulroy/anti-slop` enforces evidence preservation on top of it. Applies to TS/JS frontend layers only (React, SolidJS, Wails/Tauri web layer). Irrelevant for Go backends.
+Strict TS is the floor. Oxlint with a vendored, trimmed copy of `dmmulroy/anti-slop` enforces evidence preservation on TS/JS frontend layers only.
 
 ### Install approach
-Vendor `src/` from `dmmulroy/anti-slop` into `tools/oxlint/anti-slop/`. Do not install as npm dependency. Own and prune the rules. Use the bundled `install-anti-slop` skill for the initial copy, then trim to the adopted set below.
+Vendor `src/` from `github.com/dmmulroy/anti-slop` into `tools/oxlint/anti-slop/`. Do not install as an npm dependency; own and trim the rules locally.
 
 ### Adopt (high-signal, align with strict TS + ponytail)
-- `no-chained-type-assertions` - rejects `as X as Y`. Always a smell.
-- `no-widen-then-assert` - rejects flows that widen known values then assert them back. Pure evidence destruction.
-- `no-unsafe-dictionary-type` - rejects `Record<string, unknown>`, `{ [key: string]: object }`, and equivalents. Typed escape hatches.
-- `require-safety-comment-for-type-assertion` - requires `// SAFETY:` before every non-const assertion. Cheap, high-signal.
-- `no-known-value-widening` - rejects explicit broad target types that discard known keys. Use `satisfies` instead.
+- `no-chained-type-assertions` - rejects `as X as Y`.
+- `no-widen-then-assert` - rejects flows that widen known values then assert them back.
+- `no-unsafe-dictionary-type` - rejects `Record<string, unknown>`, `{ [key: string]: object }`, and equivalents.
+- `require-safety-comment-for-type-assertion` - requires `// SAFETY:` before every non-const assertion.
+- `no-known-value-widening` - rejects explicit broad target types that discard known keys; use `satisfies`.
 
 ### Skip (dogmatic or low-value)
-- `no-runtime-typeof` - rejects `typeof x === "string"`. Boundary parsing is not always worth the ceremony. If adopted, use `{ allowInTypeGuards: true }`.
-- `no-module-mocking` - rejects `vi.mock`. Correct in principle, expensive in practice. Adopt only on greenfield.
-- `no-object-parameters` / `no-unknown-parameters` - `unknown` at boundaries is legitimate.
-- `no-shape-in-symbol-names` - stylistic, low value.
+- `no-runtime-typeof`, `no-module-mocking` (adopt `no-module-mocking` only on greenfield), `no-object-parameters` / `no-unknown-parameters`, `no-shape-in-symbol-names`.
 
 ### Config sketch
 ```ts
@@ -128,19 +131,4 @@ export default defineConfig({
 });
 ```
 
-### When to adopt
-Greenfield frontends only. Do not retrofit onto existing repos - rule churn would dwarf the benefit. The project is young (13 commits at time of writing); watch it before depending on its rule design.
-
-For the full gate setup (CI lint, lefthook, oxfmt, govulncheck), see `references/toolchain.md`.
-
-## Post-Build Workflow (after user approval)
-1. `desloppify` — structure, maintainability, performance, architecture clarity.
-2. `security-reviewer` — SAST, vulnerability scan, audit report.
-3. `web-design-guidelines` — a11y, UX, anti-patterns. `jury` when a scored design review is wanted.
-4. Append README scorecard: Performance, Security, Maintainability, Developer Experience.
-
-## Skills & MCP Awareness
-- Inspect `skills/` directory first; reuse skills over reimplementing.
-- Compose, don't duplicate.
-- Fully utilize MCP servers when available.
-- Invoke `ponytail` (default `full`) on every response — shortest working diff, stdlib first, YAGNI.
+Adopt on greenfield frontends only; do not retrofit onto legacy repos where rule churn dwarfs benefit. For full gate setup, see `references/toolchain.md`.

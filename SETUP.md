@@ -13,8 +13,8 @@ match reality:
 - Package/tool managers: `command -v npm pnpm bun brew cargo uv pipx`
 - The tools this profile expects: `command -v rg fd jq yq just direnv wt t3 act`
 - Agent skills dirs present: `~/.agents/skills`, `~/.claude/skills`,
-  `~/.config/devin/skills`, `~/.cursor/skills`, `~/.codeium/windsurf/skills`,
-  `~/.copilot/skills`, `~/.gemini/skills`
+  `~/.codex/skills`, `~/.config/devin/skills`, `~/.cursor/skills`,
+  `~/.codeium/windsurf/skills`, `~/.copilot/skills`, `~/.gemini/config/skills`
 - A git memory repo: `git -C ~/agent-memory rev-parse` — if absent, plan to
   create it during install.
 

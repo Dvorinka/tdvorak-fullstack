@@ -51,7 +51,7 @@ every detected agent skills directory on the machine.
 
 | Layer | Default |
 |---|---|
-| Frontend | [React 18](https://react.dev) + [Vite](https://vite.dev) + TS strict + [Tailwind](https://tailwindcss.com) + [shadcn/ui](https://ui.shadcn.com) |
+| Frontend | [React 19](https://react.dev) + [Vite](https://vite.dev) + TS strict + [Tailwind v4](https://tailwindcss.com) + [shadcn/ui](https://ui.shadcn.com) |
 | Backend | [Go](https://go.dev) + [Gin](https://gin-gonic.com), [zap](https://github.com/uber-go/zap) |
 | DB | [PostgreSQL](https://postgresql.org) + [sqlc](https://sqlc.dev) + [goose](https://github.com/pressly/goose) |
 | Cache | [DragonflyDB](https://dragonflydb.io) primary · [Redis](https://redis.io) second option |
@@ -70,7 +70,9 @@ every detected agent skills directory on the machine.
 | Agent orchestration | [t3code](https://t3.codes) |
 | Local CI | [act](https://github.com/nektos/act) · [actionlint](https://github.com/rhysd/actionlint) · [shellcheck](https://shellcheck.net) |
 | HTTP debug | [mitmproxy](https://mitmproxy.org) |
-| Security | [trivy](https://trivy.dev) · [ZAP baseline](https://zaproxy.org) · [gitleaks](https://gitleaks.io) · [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) · [security-audit-skill](https://github.com/cloudflare/security-audit-skill) |
+| Dep updates | [Renovate](https://docs.renovatebot.com) (self-hosted, 7d `minimumReleaseAge`) |
+| Observability | **Rustrak** (errors/logs) · **Maple** (OTLP/HTTP traces) · **Rybbit** · **Beszel** |
+| Security | [trivy](https://trivy.dev) · [ZAP baseline](https://zaproxy.org) · [gitleaks](https://gitleaks.io) · [Semgrep](https://semgrep.dev) · [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) · [security-audit-skill](https://github.com/cloudflare/security-audit-skill) |
 | Search/data | [ripgrep](https://github.com/BurntSushi/ripgrep) · [fd](https://github.com/sharkdp/fd) · [jq](https://jqlang.github.io/jq/) · [yq](https://github.com/mikefarah/yq) · [TOON](https://github.com/toon-format/toon) · [sqlglot](https://github.com/tobymao/sqlglot) |
 | DB tests | [testcontainers-go](https://golang.testcontainers.org) |
 | Maps | [MapCN](https://www.mapcn.dev) |
@@ -96,13 +98,15 @@ every detected agent skills directory on the machine.
 ```
 SKILL.md                 the operating profile (agent reads this)
 references/              deep docs, loaded on demand by the workflow
-  architecture.md        backend/DB/API contract rules, TS evidence rules
+  architecture.md        backend/DB/API contract rules, React 19 + TS evidence rules
   ui-standards.md        design bar, component selection, review skills
-  toolchain.md           lint/format/test/CI machinery
+  toolchain.md           lint/format/test/CI/KERN/Renovate machinery
+  observability.md       Rustrak (errors) vs Maple (OTLP/HTTP traces)
   maps.md                map component policy
   terminal-data.md       search/JSON/pipeline discipline
-  agent-ops.md           parallel dispatch, worktrees, remote machines
+  agent-ops.md           parallel dispatch, <=2 subagents, worktrees, remote hosts
   t3code.md              T3 Code orchestration surface and usage guide
+  page-analysis.md       full-depth page/feature inventory methodology
   ship-verify.md         deploy-and-verify discipline
   go-dbtest.md           DB-backed Go test recipe
   release-train.md       release mechanics conventions
