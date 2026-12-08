@@ -77,7 +77,18 @@ jobs:
           install -m 755 /tmp/osv-scanner_linux_amd64 "$HOME/.local/bin/osv-scanner"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: dependency scan (OSV)
-        run: osv-scanner scan source --recursive --format json --output-file osv-results.json .
+        run: |
+          set +e
+          osv-scanner scan source --recursive --format json --output-file osv-results.json . >/tmp/osv-scan.log 2>&1
+          rc=$?
+          cat /tmp/osv-scan.log
+          set -e
+          if [ "$rc" -eq 128 ] && grep -q "No package sources found" /tmp/osv-scan.log; then
+            echo '{"results":[]}' > osv-results.json
+            echo "osv: no dependency manifests present — empty scan passes"
+            exit 0
+          fi
+          exit "$rc"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
