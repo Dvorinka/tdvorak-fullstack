@@ -70,7 +70,7 @@ every detected agent skills directory on the machine.
 | Agent orchestration | [t3code](https://t3.codes) |
 | Local CI | [act](https://github.com/nektos/act) · [actionlint](https://github.com/rhysd/actionlint) · [shellcheck](https://shellcheck.net) |
 | HTTP debug | [mitmproxy](https://mitmproxy.org) |
-| Dep updates | [Renovate](https://docs.renovatebot.com) (self-hosted, 7d `minimumReleaseAge`) |
+| Dep updates | [HEXU](https://hexu.tdvorak.dev) (`.github/workflows/hexu-scan.yml` via `Dvorinka/hexu`) |
 | Observability | **Rustrak** (errors/logs) · **Maple** (OTLP/HTTP traces) · **Rybbit** · **Beszel** |
 | Security | [trivy](https://trivy.dev) · [ZAP baseline](https://zaproxy.org) · [gitleaks](https://gitleaks.io) · [Semgrep](https://semgrep.dev) · [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) · [security-audit-skill](https://github.com/cloudflare/security-audit-skill) |
 | Search/data | [ripgrep](https://github.com/BurntSushi/ripgrep) · [fd](https://github.com/sharkdp/fd) · [jq](https://jqlang.github.io/jq/) · [yq](https://github.com/mikefarah/yq) · [TOON](https://github.com/toon-format/toon) · [sqlglot](https://github.com/tobymao/sqlglot) |
@@ -100,7 +100,7 @@ SKILL.md                 the operating profile (agent reads this)
 references/              deep docs, loaded on demand by the workflow
   architecture.md        backend/DB/API contract rules, React 19 + TS evidence rules
   ui-standards.md        design bar, component selection, review skills
-  toolchain.md           lint/format/test/CI/KERN/Renovate machinery
+  toolchain.md           lint/format/test/CI/KERN/HEXU machinery
   observability.md       Rustrak (errors) vs Maple (OTLP/HTTP traces)
   maps.md                map component policy
   terminal-data.md       search/JSON/pipeline discipline
