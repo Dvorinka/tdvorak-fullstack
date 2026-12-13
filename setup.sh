@@ -100,8 +100,10 @@ TABLE_FILE="$(mktemp)"
   echo "| Layer | Default | Skill |"
   echo "|---|---|---|"
   case "$STACK_FRONTEND" in
-    react)   echo "| Frontend | **React 19 + Vite + TS strict + Tailwind v4 + shadcn/ui** (\`pnpm\` primary / \`npm\`) | \`react-expert\`, \`vercel-react-best-practices\` |" ;;
-    solidjs) echo "| Frontend | **SolidJS + Vite** - Composition API patterns | \`solidjs-expert\` |" ;;
+    react)   echo "| Frontend | **React 19 + Vite + TS strict + Tailwind v4 + shadcn/ui** (\`pnpm\` primary / \`npm\`) | \`react-expert\`, \`vercel-react-best-practices\` |"
+             echo "| Frontend (alt) | **SolidJS + Vite** - only when user explicitly asks; never mix with React | \`solidjs-expert\` |" ;;
+    solidjs) echo "| Frontend | **SolidJS + Vite** - only when user explicitly asks; never mix with React | \`solidjs-expert\` |"
+             echo "| Frontend (alt) | **React 19 + Vite + TS strict + Tailwind v4 + shadcn/ui** | \`react-expert\`, \`vercel-react-best-practices\` |" ;;
     nextjs)  echo "| Frontend | **Next.js App Router + TS strict + Tailwind v4 + shadcn/ui** | \`nextjs-developer\` |" ;;
   esac
   case "$STACK_BACKEND" in
@@ -119,34 +121,28 @@ TABLE_FILE="$(mktemp)"
     redis)     echo "| Cache | **Redis** | \`database-optimizer\` |" ;;
   esac
   cat <<'ROWS'
-| Auth | **Better Auth** (cookie sessions); **Neon Auth** only if user opts out of local | `secure-code-guardian`, `security-reviewer` |
-| Billing | `stripe-kv-sync` + `t3dotgg/stripe-recommendations` (never ad-hoc) | `stripe-kv-sync` |
-| API contract | **OpenAPI** single source of truth -> generated client + types (no manual duplication) | `api-designer` |
-| Infra | **Docker Compose** (`docker compose up` must run the stack); Nginx/Traefik/Caddy for TLS/routing | `devops-engineer` |
-| DNS / edge | **Cloudflare** - `cf`/cloudflare CLI when configured; prefer CLI over console | - |
+| Auth | **Better Auth** (cookie sessions; TS auth edge with Go session verification, or Go-native cookie sessions for single-binary Go apps); Neon Auth only if opted out of local | `secure-code-guardian`, `security-reviewer` |
+| Billing | `stripe-kv-sync` + `t3dotgg/stripe-recommendations` (Stripe authoritative, KV normalized cache; TS billing edge sole KV writer in split mode, or Go-native equivalent; never ad-hoc) | `stripe-kv-sync` |
+| API contract | **OpenAPI** single source of truth -> generated TS client + types | `api-designer` |
+| Infra / Edge | **Docker Compose** + **Ployz / Dokploy / Traefik** where already used or authorized; **Cloudflare** via beta `cf` CLI (Cloudflare's CLI, not Cloud Foundry) when configured | `devops-engineer` |
 ROWS
-  case "$STACK_DESKTOP" in
-    wails) echo "| Desktop | **Wails** (Go+Web) | \`wails\` |" ;;
-    tauri) echo "| Desktop | **Tauri** (Rust+Web) | \`tauri-v2\` |" ;;
-  esac
-  if [ "$STACK_MOBILE" = "true" ]; then
-    cat <<'ROWS'
-| Mobile | **React Native + Expo** | `react-native-expert` |
-| Mobile e2e | **Maestro** - YAML flows + CLI + MCP; see `references/toolchain.md` | - |
-ROWS
+  if [ "$STACK_DESKTOP" = "wails" ] && [ "$STACK_MOBILE" = "true" ]; then
+    echo "| Desktop / Mobile | **Wails** (default) or **Tauri v2**; **React Native + Expo** | \`wails\`, \`tauri-v2\`, \`react-native-expert\` |"
+  elif [ "$STACK_DESKTOP" = "wails" ]; then
+    echo "| Desktop | **Wails** (Go+Web) | \`wails\` |"
+  elif [ "$STACK_DESKTOP" = "tauri" ]; then
+    echo "| Desktop | **Tauri v2** (Rust+Web) | \`tauri-v2\` |"
+  fi
+  if [ "$STACK_MOBILE" = "true" ] && [ "$STACK_DESKTOP" != "wails" ]; then
+    echo "| Mobile | **React Native + Expo** | \`react-native-expert\` |"
   fi
   cat <<'ROWS'
-| Web e2e / UI verify | **Playwright** - MCP when configured, else CLI; screenshot UI changes before done | `playwright-expert` |
-| Browser (live session) | **browser-harness** - CDP control of a real logged-in Chrome | - |
-| Task / Env / Git | **just** (`justfile`), **direnv** (`.envrc`), **worktrunk** (`wt`), **t3code** (`t3`), **Bruno** (`bruno/`) | `cli-developer` |
-| CI (local + remote) | **act** + **actionlint** + **shellcheck**; **KERN** (`github.com/Dvorinka/kern`) for self-hosted GHA CI + `kern exec` | `kern-offload`, `kern-ops` |
-| Dep updates | **Renovate** (self-hosted, 7d `minimumReleaseAge`, grouped PRs) over Dependabot | - |
-| Security scan | **gitleaks** + **govulncheck**/**OSV** + **Semgrep** + **trivy fs** + **ZAP baseline** | `security-reviewer`, `security-audit` |
-| Go lint | **golangci-lint** v2 in CI | `golang-pro` |
+| E2E | **Playwright** (web/Electron), **Maestro** (mobile), **tauri-driver** (Tauri) | `playwright-expert` |
+| Task / Env / Git | **just** (`justfile`), **direnv** (`.envrc`), **worktrunk** (`wt`) when present, harness-native worktree tools, **Bruno** (`bruno/`) | `cli-developer` |
+| CI (local + remote) | **act** + **actionlint** + **shellcheck**; **KERN** (`kern` CLI + MCP) is the preferred CI overlay when already configured (`kern exec` for heavy builds); otherwise use repo-native CI | `kern-offload`, `kern-ops` |
+| Dep & Security | **HEXU** (`hexu.tdvorak.dev`) when already configured/authorized + **Renovate** (self-hosted, 7d `minimumReleaseAge`); **gitleaks** + **govulncheck**/**OSV** + **Semgrep** + **trivy** + **ZAP** where proportionate | `security-reviewer`, `security-audit` |
 | Observability | **Rustrak** (errors), **Maple** (OTLP/HTTP traces), **Rybbit** (analytics), **Beszel** (uptime) | - |
-| Agent telemetry | **agenttrace** - session cost/token/duration reports, `--baseline` delta gating | - |
-| GRC / compliance | **Probo** - self-hosted, adopt on demand only | - |
-| TUI / Design | **BubbleTea** (`cli-developer`); **Boneyard** (`0xGF/boneyard`) | `cli-developer` |
+| Quality / TUI / UI | **oxlint** (anti-slop) + **oxfmt** + **golangci-lint** + **desloppify**; **BubbleTea**; **Boneyard**; **Probo** (on demand) | `desloppify`, `web-design-guidelines` |
 ROWS
   echo "<!-- STACK-TABLE-END -->"
 } > "$TABLE_FILE"
@@ -154,7 +150,7 @@ ROWS
 # ---------- generate ----------
 [ -n "$OUT_DIR" ] || OUT_DIR="./dist/$SKILL_NAME"
 mkdir -p "$OUT_DIR"
-cp -r references "$OUT_DIR/"
+cp -R references "$OUT_DIR/"
 
 awk -v tf="$TABLE_FILE" '
   /<!-- STACK-TABLE-START -->/ { print; while ((getline l < tf) > 0) { if (l !~ /STACK-TABLE-(START|END)/) print l } close(tf); skip=1; next }
@@ -164,32 +160,27 @@ awk -v tf="$TABLE_FILE" '
 rm -f "$TABLE_FILE"
 
 # Safe literal substitution (avoids sed delimiter/backreference injection)
-python3 - "$OUT_DIR/SKILL.md" "$SKILL_NAME" "$AUTHOR_NAME" "$AUTHOR_EMAIL" "$GITHUB_HANDLE" "$MEMORY_REMOTE" "$STACK_FRONTEND" <<'PY'
+python3 - "$OUT_DIR/SKILL.md" "$OUT_DIR/references/architecture.md" "$SKILL_NAME" "$AUTHOR_NAME" "$AUTHOR_EMAIL" "$GITHUB_HANDLE" "$MEMORY_REMOTE" "$STACK_FRONTEND" <<'PY'
 import pathlib, re, sys
 
-path, skill_name, author_name, author_email, gh_handle, mem_remote, frontend = sys.argv[1:8]
-txt = pathlib.Path(path).read_text(encoding="utf-8")
+skill_path, arch_path, skill_name, author_name, author_email, gh_handle, mem_remote, frontend = sys.argv[1:9]
+txt = pathlib.Path(skill_path).read_text(encoding="utf-8")
 txt = re.sub(r"^name:\s*.*$", f"name: {skill_name}", txt, count=1, flags=re.M)
-txt = txt.replace("Authored By: Your Name <you@example.com>", f"Authored By: {author_name} <{author_email}>")
-txt = txt.replace("@your-github-username", f"@{gh_handle}")
+txt = txt.replace("Authored By: TDvorak <info@tdvorak.dev>", f"Authored By: {author_name} <{author_email}>")
+txt = txt.replace("@Dvorinka", f"@{gh_handle}")
 if mem_remote:
-    txt = txt.replace(
-        "add a private remote you own (e.g. `github.com/<you>/agent-memory`, main)",
-        f"synced to the private remote `{mem_remote}` (main)",
-    )
+    txt = txt.replace("`github.com/Dvorinka/agent-memory`, branch `main`", f"`{mem_remote}`, branch `main`")
+else:
+    txt = txt.replace(" (private remote `github.com/Dvorinka/agent-memory`, branch `main`)", "")
+pathlib.Path(skill_path).write_text(txt, encoding="utf-8")
+
+arch = pathlib.Path(arch_path).read_text(encoding="utf-8")
+priority_line = "**React is priority. SolidJS is secondary, only when user explicitly requests. Never mix in one project.**"
 if frontend == "solidjs":
-    txt = txt.replace(
-        "React is the priority. SolidJS is a secondary option, used only when the user explicitly says so. Never mix the two in one project.",
-        "SolidJS is the configured frontend. Never mix React and SolidJS in one project.",
-    )
+    arch = arch.replace(priority_line, "**SolidJS is the configured frontend. Never mix React and SolidJS in one project.**")
 elif frontend == "none":
-    txt = re.sub(
-        r"^React is the priority\. SolidJS is a secondary option.*\n?",
-        "",
-        txt,
-        flags=re.M,
-    )
-pathlib.Path(path).write_text(txt, encoding="utf-8")
+    arch = arch.replace(priority_line + "\n", "")
+pathlib.Path(arch_path).write_text(arch, encoding="utf-8")
 PY
 
 # ---------- install ----------
@@ -197,7 +188,7 @@ install_skill() {
   local parent="$1"
   mkdir -p "$parent"
   rm -rf "${parent:?}/${SKILL_NAME:?}"
-  cp -r "$OUT_DIR" "$parent/$SKILL_NAME"
+  cp -R "$OUT_DIR" "$parent/$SKILL_NAME"
   echo "installed -> $parent/$SKILL_NAME"
 }
 

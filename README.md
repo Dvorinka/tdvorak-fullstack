@@ -98,6 +98,8 @@ every detected agent skills directory on the machine.
 ```
 SKILL.md                 the operating profile (agent reads this)
 references/              deep docs, loaded on demand by the workflow
+  execution-discipline.md harness-independent operating loop and evidence rules
+  verification-contract.md risk-tiered verification contract (T0-T3)
   architecture.md        backend/DB/API contract rules, React 19 + TS evidence rules
   ui-standards.md        design bar, component selection, review skills
   toolchain.md           lint/format/test/CI/KERN/Renovate machinery
@@ -106,6 +108,7 @@ references/              deep docs, loaded on demand by the workflow
   terminal-data.md       search/JSON/pipeline discipline
   agent-ops.md           parallel dispatch, <=2 subagents, worktrees, remote hosts
   t3code.md              T3 Code orchestration surface and usage guide
+  t3code-mcp-tools-*.txt dated snapshots of the live T3 MCP tool catalog
   page-analysis.md       full-depth page/feature inventory methodology
   ship-verify.md         deploy-and-verify discipline
   go-dbtest.md           DB-backed Go test recipe
