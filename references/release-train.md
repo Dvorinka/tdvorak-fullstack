@@ -3,7 +3,10 @@
 Release-mechanics conventions. Read before tagging, releasing, or
 publishing artifacts. Each repo encodes its flow differently — document
 the repo's flow once and follow it verbatim; do not generalize between
-repos.
+repos. Every release commit, direct `main`/`master` bump, tag push,
+store publish, or production deploy requires explicit per-release user
+instruction/approval; documented flows never self-authorize
+protected-branch pushes or publishing.
 
 ## What to pin down per repo
 

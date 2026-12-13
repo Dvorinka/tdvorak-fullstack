@@ -4,8 +4,8 @@ Standard pattern for PostgreSQL-backed Go tests (`-tags=dbtest`). Read before wr
 
 ## Recipe
 
-- Run throwaway Postgres in Docker (e.g., `<app>-db` on a dedicated non-conflicting localhost port). Create a **per-lane database** (`<app>_b4test`, `<app>_b9test`) when multiple worktrees or lanes run concurrently so parallel runs never collide on rows or triggers.
-- Gate heavy DB tests behind `//go:build dbtest` and pass the connection string explicitly via `.envrc` (direnv) or a `just` recipe (`DATABASE_URL_TEST=postgres://...`), never relying on ad-hoc shell exports.
+- Run throwaway Postgres in Docker (e.g., lane-unique `<app>-<lane>-db` on a lane-unique non-conflicting localhost port; share one container only for intentionally serialized lanes). Create a **per-lane database** (`<app>_b4test`, `<app>_b9test`) when multiple worktrees or lanes run concurrently so parallel runs never collide on rows or triggers.
+- Gate heavy DB tests behind `//go:build dbtest` and wire `DATABASE_URL_TEST` explicitly via `.envrc` (direnv) or a `just` recipe rather than ad-hoc shell exports. Keep committed `.envrc` files secret-free: use only a non-secret loopback/throwaway local DSN (for example local Docker/socket auth), and load any credentialed test DSN from an ignored `.env`/secret file or secret-manager-backed environment.
 - Separate ultra-heavy real-data import fixtures into dedicated test names so routine local verification can skip them cleanly (`-skip TestLiveDB...Import`) while CI or dedicated runs execute the full dataset.
 - Open one shared `pgxpool` per test package (`livePool()` helper) and clean/isolate per test case via unique IDs or rollback scopes.
 - Set `TMPDIR` / `GOTMPDIR` under `$PWD/.cache/go-tmp` or `$HOME/.cache/gotmp` when `/tmp` tmpfs is small.
@@ -21,6 +21,6 @@ Standard pattern for PostgreSQL-backed Go tests (`-tags=dbtest`). Read before wr
 
 - Multiple concurrent branches collide on sequential goose migration numbers - inspect open PRs and worktrees before picking a migration number, and renumber cleanly before merge if another lane claimed the number.
 - Verify restored dumps: `pg_restore` can land a `goose_db_version` row ahead of actual DDL when partial errors occur. After any restore/clone, diff declared migrations against `information_schema` (`just check-migrations` or `scripts/check-migrations.mjs`) before trusting the database.
-- Terminate active backends before drop/recreate restores so `dropdb` / `createdb` does not silently no-op.
+- Terminate active backends before drop/recreate restores so `dropdb` does not fail with an active-connections error before `createdb`.
 - FK hardening order on populated tables: `ADD CONSTRAINT ... NOT VALID` -> clean orphaned rows in the same migration -> `VALIDATE CONSTRAINT`.
 - Ship hot-path index changes with `EXPLAIN (ANALYZE)` evidence on production-shaped row counts rather than guessing.

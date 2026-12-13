@@ -6,8 +6,8 @@ features and all the stuff around it" — produce a structured full-surface
 analysis **before touching code**. The deliverable is a written report the user
 can react to; do not implement until they give direction.
 
-> Inspiration: this method was proven on large production multi-surface features
-> (Go+Gin API, React+Vite web, ~5 300 lines of screen code, complex DB schemas).
+> Inspiration: this method was proven on the Invico "Fakturace" component
+> (Go+Gin API, React+Vite web, ~5 300 lines of screen code, goose 146 schema).
 > The report below mirrors what landed well there — keep the same sections and
 > the same honesty about gaps.
 
@@ -53,12 +53,16 @@ Write the report in chat, in this order:
 5. **Cross-check the data model** against migrations and the live DB
    (`information_schema`, goose version). Flag indexes/constraints that exist
    only in production, not in migrations.
-6. **Verify one real flow end-to-end** in the running app or API before
-   writing the report — a curl of the list endpoint beats ten guesses.
+6. **Verify one safe read-only flow end-to-end** in the running app or API
+   before writing the report — a read-only curl of the list/detail endpoint
+   beats ten guesses. Never run mutating flows against live/shared state
+   during a read-only analysis; use disposable/staging fixtures or explicit
+   user approval for mutating flows, otherwise record them as not run /
+   residual risk.
 
 ## Subagents — ask first
 
-In the reference session, two `subagent_explore` agents ran in parallel while
+In the reference session, two read-only explore subagents ran in parallel while
 the lead mapped the frontend: one for the **backend inventory** (routes,
 handlers, automation workers, compliance) and one for the **data model**
 (migrations, live schema, settings keys). That split works well: backend and
